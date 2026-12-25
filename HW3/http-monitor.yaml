@@ -1,0 +1,958 @@
+openapi: 3.0.3
+info:
+  title: HTTP Monitor API
+  version: 1.0.0
+  description: 'Shared contract for Fall 2026 homework 3 (frontend) and homework 4 (Go
+    backend). All protected endpoints require Authorization: Bearer <token>. Unknown
+    or non-owned URL IDs return 404.'
+servers:
+- url: http://localhost:4010
+  description: Mock server (homework 3)
+- url: http://localhost:8080
+  description: Go backend (homework 4)
+tags:
+- name: Authentication
+- name: URLs
+- name: Monitoring
+security:
+- bearerAuth: []
+paths:
+  /users:
+    post:
+      operationId: registerUser
+      tags:
+      - Authentication
+      summary: Register user
+      description: Username is unique and case-sensitive. Never return passwords.
+      responses:
+        '201':
+          description: Successful request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                username: demo_user
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: invalid_request
+                message: Invalid request
+        '409':
+          description: Username already exists
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: conflict
+                message: Username already exists
+        '415':
+          description: Expected application/json
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: unsupported_media_type
+                message: Expected application/json
+        '500':
+          description: Unexpected server error
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: internal_error
+                message: Unexpected server error
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - username
+              - password
+              properties:
+                username:
+                  type: string
+                  minLength: 3
+                  maxLength: 32
+                  pattern: ^[a-zA-Z0-9_]+$
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 64
+                  format: password
+                  writeOnly: true
+            example:
+              username: demo_user
+              password: example-password
+  /login:
+    post:
+      operationId: login
+      tags:
+      - Authentication
+      summary: Obtain JWT
+      description: Invalid credentials return 401; mock token is opaque in homework
+        3.
+      responses:
+        '200':
+          description: Successful request
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - access_token
+                - token_type
+                - expires_in
+                properties:
+                  access_token:
+                    type: string
+                    minLength: 1
+                  token_type:
+                    type: string
+                    enum:
+                    - Bearer
+                  expires_in:
+                    type: integer
+                    minimum: 1
+              example:
+                access_token: mock-token-not-a-real-jwt
+                token_type: Bearer
+                expires_in: 3600
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: invalid_request
+                message: Invalid request
+        '401':
+          description: Authentication required or invalid credentials
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: unauthorized
+                message: Authentication required or invalid credentials
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+              example: Bearer
+        '415':
+          description: Expected application/json
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: unsupported_media_type
+                message: Expected application/json
+        '500':
+          description: Unexpected server error
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: internal_error
+                message: Unexpected server error
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - username
+              - password
+              properties:
+                username:
+                  type: string
+                  minLength: 3
+                  maxLength: 32
+                  pattern: ^[a-zA-Z0-9_]+$
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 64
+                  format: password
+                  writeOnly: true
+            example:
+              username: demo_user
+              password: example-password
+  /urls:
+    get:
+      operationId: listURLs
+      tags:
+      - URLs
+      summary: List owned URLs
+      description: Only owned URLs, ascending id. Empty list is [].
+      responses:
+        '200':
+          description: Successful request
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/URL'
+              example:
+              - id: 1
+                url: https://example.com
+                interval_seconds: 30
+                failure_threshold: 3
+                status: down
+                last_checked_at: '2026-12-05T12:02:30Z'
+                last_status_code: 503
+                consecutive_failures: 4
+                created_at: '2026-12-05T11:00:00Z'
+        '401':
+          description: Authentication required or invalid credentials
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: unauthorized
+                message: Authentication required or invalid credentials
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+              example: Bearer
+        '500':
+          description: Unexpected server error
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: internal_error
+                message: Unexpected server error
+    post:
+      operationId: createURL
+      tags:
+      - URLs
+      summary: Register URL
+      description: Maximum 20 URLs per user. Duplicate URL strings are allowed. New
+        URL starts pending; quota conflict returns 409 with code url_limit_reached.
+      responses:
+        '201':
+          description: Successful request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/URL'
+              example:
+                id: 2
+                url: https://example.com
+                interval_seconds: 30
+                failure_threshold: 3
+                status: pending
+                last_checked_at: null
+                last_status_code: null
+                consecutive_failures: 0
+                created_at: '2026-12-05T11:00:00Z'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: invalid_request
+                message: Invalid request
+        '401':
+          description: Authentication required or invalid credentials
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: unauthorized
+                message: Authentication required or invalid credentials
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+              example: Bearer
+        '409':
+          description: URL quota reached
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: url_limit_reached
+                message: At most 20 URLs per user
+        '415':
+          description: Expected application/json
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: unsupported_media_type
+                message: Expected application/json
+        '500':
+          description: Unexpected server error
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: internal_error
+                message: Unexpected server error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - url
+              - interval_seconds
+              - failure_threshold
+              properties:
+                url:
+                  type: string
+                  format: uri
+                  pattern: ^https?://
+                  maxLength: 2048
+                interval_seconds:
+                  type: integer
+                  minimum: 30
+                  maximum: 300
+                failure_threshold:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+            example:
+              url: https://example.com
+              interval_seconds: 30
+              failure_threshold: 3
+  /urls/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+    patch:
+      operationId: updateURL
+      tags:
+      - URLs
+      summary: Update monitoring settings
+      description: Update interval and/or threshold only. Keep URL identity and history.
+        Threshold change takes effect on next check; no retroactive alerts.
+      responses:
+        '200':
+          description: Successful request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/URL'
+              example:
+                id: 1
+                url: https://example.com
+                interval_seconds: 60
+                failure_threshold: 3
+                status: down
+                last_checked_at: '2026-12-05T12:02:30Z'
+                last_status_code: 503
+                consecutive_failures: 4
+                created_at: '2026-12-05T11:00:00Z'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: invalid_request
+                message: Invalid request
+        '401':
+          description: Authentication required or invalid credentials
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: unauthorized
+                message: Authentication required or invalid credentials
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+              example: Bearer
+        '404':
+          description: URL not found
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: not_found
+                message: URL not found
+        '415':
+          description: Expected application/json
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: unsupported_media_type
+                message: Expected application/json
+        '500':
+          description: Unexpected server error
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: internal_error
+                message: Unexpected server error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: []
+              properties:
+                interval_seconds:
+                  type: integer
+                  minimum: 30
+                  maximum: 300
+                failure_threshold:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+              minProperties: 1
+            example:
+              interval_seconds: 60
+  /urls/{id}/statistics:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+    get:
+      operationId: getDailyStatistics
+      tags:
+      - Monitoring
+      summary: Get statistics for a UTC day
+      description: Return zero counts if no checks exist. Counts refer to completed
+        checks in the requested UTC day.
+      responses:
+        '200':
+          description: Successful request
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - url_id
+                - date
+                - total_checks
+                - successful_checks
+                - failed_checks
+                properties:
+                  url_id:
+                    type: integer
+                    minimum: 1
+                  date:
+                    type: string
+                    format: date
+                  total_checks:
+                    type: integer
+                    minimum: 0
+                  successful_checks:
+                    type: integer
+                    minimum: 0
+                  failed_checks:
+                    type: integer
+                    minimum: 0
+              example:
+                url_id: 1
+                date: '2026-12-05'
+                total_checks: 100
+                successful_checks: 96
+                failed_checks: 4
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: invalid_request
+                message: Invalid request
+        '401':
+          description: Authentication required or invalid credentials
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: unauthorized
+                message: Authentication required or invalid credentials
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+              example: Bearer
+        '404':
+          description: URL not found
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: not_found
+                message: URL not found
+        '500':
+          description: Unexpected server error
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: internal_error
+                message: Unexpected server error
+      parameters:
+      - name: date
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        example: '2026-12-05'
+  /urls/{id}/alerts:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+    get:
+      operationId: listAlerts
+      tags:
+      - Monitoring
+      summary: List alerts for an owned URL
+      description: Newest first by created_at then id. Empty list is [].
+      responses:
+        '200':
+          description: Successful request
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                  - id
+                  - url_id
+                  - failure_count
+                  - failure_threshold
+                  - created_at
+                  properties:
+                    id:
+                      type: integer
+                      minimum: 1
+                    url_id:
+                      type: integer
+                      minimum: 1
+                    failure_count:
+                      type: integer
+                      minimum: 1
+                    failure_threshold:
+                      type: integer
+                      minimum: 0
+                      maximum: 100
+                    created_at:
+                      type: string
+                      format: date-time
+              example:
+              - id: 1
+                url_id: 1
+                failure_count: 4
+                failure_threshold: 3
+                created_at: '2026-12-05T12:02:30Z'
+        '401':
+          description: Authentication required or invalid credentials
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: unauthorized
+                message: Authentication required or invalid credentials
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+              example: Bearer
+        '404':
+          description: URL not found
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: not_found
+                message: URL not found
+        '500':
+          description: Unexpected server error
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                properties:
+                  code:
+                    type: string
+                  message:
+                    type: string
+              example:
+                code: internal_error
+                message: Unexpected server error
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    User:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - username
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        username:
+          type: string
+          minLength: 3
+          maxLength: 32
+          pattern: ^[a-zA-Z0-9_]+$
+    URL:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - url
+      - interval_seconds
+      - failure_threshold
+      - status
+      - last_checked_at
+      - last_status_code
+      - consecutive_failures
+      - created_at
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        url:
+          type: string
+          format: uri
+          pattern: ^https?://
+          maxLength: 2048
+        interval_seconds:
+          type: integer
+          minimum: 30
+          maximum: 300
+        failure_threshold:
+          type: integer
+          minimum: 0
+          maximum: 100
+        status:
+          type: string
+          enum:
+          - pending
+          - up
+          - down
+        last_checked_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_status_code:
+          type: integer
+          minimum: 100
+          maximum: 599
+          nullable: true
+        consecutive_failures:
+          type: integer
+          minimum: 0
+        created_at:
+          type: string
+          format: date-time
