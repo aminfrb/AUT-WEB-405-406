@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HTTP Monitor Dashboard</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <svg class="brand-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
+        </svg>
+        <span class="brand-name">HTTP Monitor</span>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="open-server-settings" class="server-pill" aria-haspopup="dialog">
+          <span class="server-pill-label">API</span>
+          <code id="active-server-label" class="mono">http://localhost:4010</code>
+        </button>
+
+        <div id="session-controls" class="session-controls" hidden>
+          <span id="session-username" class="session-user mono"></span>
+          <button type="button" id="logout-btn" class="btn btn-ghost btn-sm">Sign out</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <section id="auth-view" class="auth-view" aria-label="Account access">
+      <div class="auth-card">
+        <div class="auth-header">
+          <h1 class="auth-title">HTTP Monitor</h1>
+          <p class="auth-subtitle">Track endpoint availability, inspect daily UTC check statistics, and review failure alerts.</p>
+        </div>
+
+        <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+          <button type="button" role="tab" id="tab-login" class="auth-tab" aria-selected="true" aria-controls="login-form">Sign in</button>
+          <button type="button" role="tab" id="tab-register" class="auth-tab" aria-selected="false" aria-controls="register-form">Create account</button>
+        </div>
+
+        <div id="auth-banner" class="notice" role="status" aria-live="polite" hidden></div>
+
+        <form id="login-form" class="form-stack" method="POST" action="/login" aria-labelledby="tab-login" novalidate>
+          <div class="field">
+            <label for="login-username">Username <span class="required-mark" aria-hidden="true">*</span></label>
+            <span id="login-username-hint" class="hint">3–32 characters: letters, numbers, and underscores.</span>
+            <input
+              type="text"
+              id="login-username"
+              name="username"
+              required
+              minlength="3"
+              maxlength="32"
+              pattern="^[a-zA-Z0-9_]+$"
+              autocomplete="username"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              enterkeyhint="next"
+              aria-describedby="login-username-hint"
+              aria-invalid="false"
+              data-error="login-username-error"
+            >
+            <p id="login-username-error" class="field-error" hidden></p>
+          </div>
+
+          <div class="field">
+            <label for="login-password">Password <span class="required-mark" aria-hidden="true">*</span></label>
+            <span id="login-password-hint" class="hint">8–64 characters.</span>
+            <div class="password-wrap">
+              <input
+                type="password"
+                id="login-password"
+                name="password"
+                required
+                minlength="8"
+                maxlength="64"
+                autocomplete="current-password"
+                enterkeyhint="done"
+                aria-describedby="login-password-hint"
+                aria-invalid="false"
+                data-error="login-password-error"
+              >
+              <button type="button" class="password-toggle" data-toggle-password="login-password" aria-pressed="false" aria-label="Show password">Show</button>
+            </div>
+            <p id="login-password-error" class="field-error" hidden></p>
+          </div>
+
+          <div id="login-feedback" class="notice" role="alert" hidden></div>
+
+          <button type="submit" id="login-submit" class="btn btn-primary btn-full">Sign in</button>
+        </form>
+
+        <form id="register-form" class="form-stack" method="POST" action="/users" aria-labelledby="tab-register" novalidate hidden>
+          <div class="field">
+            <label for="register-username">Username <span class="required-mark" aria-hidden="true">*</span></label>
+            <span id="register-username-hint" class="hint">Unique, case-sensitive. 3–32 letters, numbers, or underscores.</span>
+            <input
+              type="text"
+              id="register-username"
+              name="username"
+              required
+              minlength="3"
+              maxlength="32"
+              pattern="^[a-zA-Z0-9_]+$"
+              autocomplete="username"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              enterkeyhint="next"
+              aria-describedby="register-username-hint"
+              aria-invalid="false"
+              data-error="register-username-error"
+            >
+            <p id="register-username-error" class="field-error" hidden></p>
+          </div>
+
+          <div class="field">
+            <label for="register-password">Password <span class="required-mark" aria-hidden="true">*</span></label>
+            <span id="register-password-hint" class="hint">8–64 characters.</span>
+            <div class="password-wrap">
+              <input
+                type="password"
+                id="register-password"
+                name="password"
+                required
+                minlength="8"
+                maxlength="64"
+                autocomplete="new-password"
+                enterkeyhint="done"
+                aria-describedby="register-password-hint"
+                aria-invalid="false"
+                data-error="register-password-error"
+              >
+              <button type="button" class="password-toggle" data-toggle-password="register-password" aria-pressed="false" aria-label="Show password">Show</button>
+            </div>
+            <p id="register-password-error" class="field-error" hidden></p>
+          </div>
+
+          <div id="register-feedback" class="notice" role="status" aria-live="polite" hidden></div>
+
+          <button type="submit" id="register-submit" class="btn btn-primary btn-full">Create account</button>
+        </form>
+
+        <div class="auth-footer">
+          <span class="muted">Server: <code id="auth-server-label" class="mono">http://localhost:4010</code></span>
+          <button type="button" id="auth-change-server" class="link-btn">Change server</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="dashboard-view" class="dashboard" aria-label="Monitoring dashboard" hidden>
+      <div class="summary-grid" aria-label="Status overview">
+        <article class="stat-card">
+          <span class="stat-label">Monitored URLs</span>
+          <strong id="summary-total" class="stat-value mono">0 / 20</strong>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label"><span class="status-dot status-dot-up" aria-hidden="true"></span>Up</span>
+          <strong id="summary-up" class="stat-value mono">0</strong>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label"><span class="status-dot status-dot-down" aria-hidden="true"></span>Down</span>
+          <strong id="summary-down" class="stat-value mono">0</strong>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label"><span class="status-dot status-dot-pending" aria-hidden="true"></span>Pending</span>
+          <strong id="summary-pending" class="stat-value mono">0</strong>
+        </article>
+      </div>
+
+      <div id="dashboard-notice" class="notice notice-dismissible" role="status" aria-live="polite" hidden>
+        <div id="dashboard-notice-body" class="notice-body"></div>
+        <button type="button" id="dismiss-notice-btn" class="icon-btn" aria-label="Dismiss notification">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <section class="panel urls-panel" aria-labelledby="urls-panel-title">
+        <div class="panel-header">
+          <div>
+            <h2 id="urls-panel-title" class="panel-title">Monitored URLs</h2>
+            <p id="urls-panel-meta" class="panel-meta">Select an endpoint to inspect UTC daily statistics and alerts.</p>
+          </div>
+          <button type="button" id="refresh-urls-btn" class="btn btn-secondary btn-sm">
+            <svg class="btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+              <path d="M3 3v5h5"></path>
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+              <path d="M16 16h5v5"></path>
+            </svg>
+            <span>Refresh</span>
+          </button>
+        </div>
+
+        <div id="urls-loading" class="state-box" aria-busy="true" hidden>
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Loading monitored URLs...</span>
+        </div>
+
+        <div id="urls-error" class="notice notice-error" role="alert" hidden></div>
+
+        <div id="urls-empty" class="empty-state" hidden>
+          <p class="empty-title">No URLs registered yet</p>
+          <p class="empty-desc">Use the Add URL form below to register your first HTTP or HTTPS endpoint.</p>
+        </div>
+
+        <div id="urls-table-wrapper" class="table-wrapper" tabindex="0" role="region" aria-labelledby="urls-panel-title" hidden>
+          <table class="urls-table">
+            <thead>
+              <tr>
+                <th scope="col">Endpoint</th>
+                <th scope="col">Status</th>
+                <th scope="col">Interval</th>
+                <th scope="col">Threshold</th>
+                <th scope="col">Last check</th>
+                <th scope="col">Consecutive failures</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="urls-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel create-panel" aria-labelledby="create-url-title">
+        <div class="panel-header">
+          <div>
+            <h2 id="create-url-title" class="panel-title">Add URL</h2>
+            <p class="panel-meta">Register a new endpoint (up to 20 per account).</p>
+          </div>
+        </div>
+
+        <form id="create-url-form" class="create-form" method="POST" action="/urls" aria-labelledby="create-url-title" novalidate>
+          <div class="create-form-grid">
+            <div class="field">
+              <label for="new-url">Endpoint URL <span class="required-mark" aria-hidden="true">*</span></label>
+              <span id="new-url-hint" class="hint">Must begin with http:// or https:// (max 2048 chars).</span>
+              <input
+                type="url"
+                id="new-url"
+                name="url"
+                required
+                maxlength="2048"
+                pattern="https?://.+"
+                placeholder="https://example.com"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+                enterkeyhint="next"
+                aria-describedby="new-url-hint"
+                aria-invalid="false"
+                data-error="new-url-error"
+              >
+              <p id="new-url-error" class="field-error" hidden></p>
+            </div>
+
+            <div class="field">
+              <label for="new-interval">Interval (sec) <span class="required-mark" aria-hidden="true">*</span></label>
+              <span id="new-interval-hint" class="hint">Integer, 30–300.</span>
+              <input
+                type="number"
+                id="new-interval"
+                name="interval_seconds"
+                required
+                min="30"
+                max="300"
+                step="1"
+                value="60"
+                inputmode="numeric"
+                enterkeyhint="next"
+                aria-describedby="new-interval-hint"
+                aria-invalid="false"
+                data-error="new-interval-error"
+              >
+              <p id="new-interval-error" class="field-error" hidden></p>
+            </div>
+
+            <div class="field">
+              <label for="new-threshold">Failure threshold <span class="required-mark" aria-hidden="true">*</span></label>
+              <span id="new-threshold-hint" class="hint">Integer, 0–100.</span>
+              <input
+                type="number"
+                id="new-threshold"
+                name="failure_threshold"
+                required
+                min="0"
+                max="100"
+                step="1"
+                value="3"
+                inputmode="numeric"
+                enterkeyhint="done"
+                aria-describedby="new-threshold-hint"
+                aria-invalid="false"
+                data-error="new-threshold-error"
+              >
+              <p id="new-threshold-error" class="field-error" hidden></p>
+            </div>
+
+            <div class="create-submit-wrap">
+              <button type="submit" id="create-url-submit" class="btn btn-primary btn-full">Register URL</button>
+            </div>
+          </div>
+
+          <div id="create-url-feedback" class="notice" role="status" aria-live="polite" hidden></div>
+        </form>
+      </section>
+
+      <section class="monitoring-section" aria-labelledby="inspector-heading">
+        <div class="inspector-bar">
+          <div>
+            <h2 id="inspector-heading" class="section-title">Endpoint inspection</h2>
+            <p class="panel-meta">Daily check statistics (UTC) and alert history for the selected endpoint.</p>
+          </div>
+          <div class="inspector-select-wrap">
+            <label for="monitor-url-select" class="inline-label">Selected URL</label>
+            <select id="monitor-url-select" class="select-input" disabled>
+              <option value="">No URLs available</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="monitoring-grid">
+          <section class="panel stats-panel" aria-labelledby="stats-panel-title">
+            <div class="panel-header">
+              <div>
+                <h3 id="stats-panel-title" class="panel-title">Daily statistics <span class="utc-tag">UTC</span></h3>
+                <p id="stats-panel-meta" class="panel-meta">Completed checks grouped by UTC calendar day.</p>
+              </div>
+            </div>
+
+            <form id="stats-form" class="stats-controls" aria-labelledby="stats-panel-title" novalidate>
+              <div class="field stats-date-field">
+                <label for="stats-date">UTC date (YYYY-MM-DD)</label>
+                <input
+                  type="date"
+                  id="stats-date"
+                  name="date"
+                  required
+                  aria-invalid="false"
+                  data-error="stats-date-error"
+                >
+                <p id="stats-date-error" class="field-error" hidden></p>
+              </div>
+              <button type="submit" id="load-stats-btn" class="btn btn-secondary">Load stats</button>
+            </form>
+
+            <div id="stats-loading" class="state-box" aria-busy="true" hidden>
+              <span class="spinner" aria-hidden="true"></span>
+              <span>Loading UTC statistics...</span>
+            </div>
+
+            <div id="stats-error" class="notice notice-error" role="alert" hidden></div>
+
+            <div id="stats-empty-selection" class="empty-state">
+              <p class="empty-title">No endpoint selected</p>
+              <p class="empty-desc">Choose a URL above to view daily check totals and pass/fail ratios.</p>
+            </div>
+
+            <div id="stats-content" class="stats-content" hidden>
+              <div id="stats-context" class="stats-context mono"></div>
+
+              <div class="stats-metrics">
+                <div class="metric-tile">
+                  <span class="metric-label">Total checks</span>
+                  <strong id="stat-total" class="metric-value mono">0</strong>
+                </div>
+                <div class="metric-tile metric-success">
+                  <span class="metric-label">Successful</span>
+                  <strong id="stat-success" class="metric-value mono">0</strong>
+                  <span id="stat-success-pct" class="metric-sub mono">0%</span>
+                </div>
+                <div class="metric-tile metric-fail">
+                  <span class="metric-label">Failed</span>
+                  <strong id="stat-failed" class="metric-value mono">0</strong>
+                  <span id="stat-failed-pct" class="metric-sub mono">0%</span>
+                </div>
+              </div>
+
+              <div id="stats-chart-area" class="chart-box">
+                <div class="stacked-bar" role="img" id="stats-stacked-bar" aria-label="Check results ratio">
+                  <div id="stacked-success" class="stacked-segment stacked-segment-success"></div>
+                  <div id="stacked-failed" class="stacked-segment stacked-segment-failed"></div>
+                </div>
+
+                <div class="bar-chart">
+                  <div class="bar-row">
+                    <div class="bar-row-head">
+                      <span class="bar-label"><span class="status-dot status-dot-up" aria-hidden="true"></span>Successful checks</span>
+                      <span id="bar-success-value" class="bar-value mono">0 (0%)</span>
+                    </div>
+                    <div class="bar-track">
+                      <div id="bar-success-fill" class="bar-fill bar-fill-success"></div>
+                    </div>
+                  </div>
+
+                  <div class="bar-row">
+                    <div class="bar-row-head">
+                      <span class="bar-label"><span class="status-dot status-dot-down" aria-hidden="true"></span>Failed checks</span>
+                      <span id="bar-failed-value" class="bar-value mono">0 (0%)</span>
+                    </div>
+                    <div class="bar-track">
+                      <div id="bar-failed-fill" class="bar-fill bar-fill-failed"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div id="stats-zero-state" class="empty-state empty-state-compact" hidden>
+                <p class="empty-title">No checks recorded for this UTC date</p>
+                <p class="empty-desc">Total, successful, and failed counts are all 0 for this day.</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel alerts-panel" aria-labelledby="alerts-panel-title">
+            <div class="panel-header">
+              <div>
+                <h3 id="alerts-panel-title" class="panel-title">Alerts</h3>
+                <p id="alerts-panel-meta" class="panel-meta">Newest first, generated when consecutive failures pass the threshold.</p>
+              </div>
+              <button type="button" id="refresh-alerts-btn" class="btn btn-secondary btn-sm" disabled>
+                <svg class="btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                  <path d="M3 3v5h5"></path>
+                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+                  <path d="M16 16h5v5"></path>
+                </svg>
+                <span>Refresh</span>
+              </button>
+            </div>
+
+            <div id="alerts-loading" class="state-box" aria-busy="true" hidden>
+              <span class="spinner" aria-hidden="true"></span>
+              <span>Loading alerts...</span>
+            </div>
+
+            <div id="alerts-error" class="notice notice-error" role="alert" hidden></div>
+
+            <div id="alerts-empty-selection" class="empty-state">
+              <p class="empty-title">No endpoint selected</p>
+              <p class="empty-desc">Choose a URL above to inspect its alert history.</p>
+            </div>
+
+            <div id="alerts-empty" class="empty-state" hidden>
+              <p class="empty-title">No alerts triggered</p>
+              <p class="empty-desc">This endpoint has no recorded failure alerts yet.</p>
+            </div>
+
+            <ol id="alerts-list" class="alerts-list" hidden></ol>
+          </section>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <dialog id="edit-url-dialog" class="modal" closedby="any" aria-labelledby="edit-dialog-title">
+    <div class="modal-header">
+      <h1 id="edit-dialog-title" class="modal-title">Edit monitoring settings</h1>
+      <button type="button" class="icon-btn" data-close-dialog="edit-url-dialog" aria-label="Close dialog">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div class="readonly-box">
+      <span class="readonly-label">Endpoint URL (read-only)</span>
+      <code id="edit-url-readonly" class="readonly-url mono"></code>
+    </div>
+
+    <form id="edit-url-form" class="form-stack" method="POST" aria-labelledby="edit-dialog-title" novalidate>
+      <div class="field">
+        <label for="edit-interval">Check interval (seconds) <span class="required-mark" aria-hidden="true">*</span></label>
+        <span id="edit-interval-hint" class="hint">Integer between 30 and 300 seconds.</span>
+        <input
+          type="number"
+          id="edit-interval"
+          name="interval_seconds"
+          required
+          min="30"
+          max="300"
+          step="1"
+          inputmode="numeric"
+          autofocus
+          aria-describedby="edit-interval-hint"
+          aria-invalid="false"
+          data-error="edit-interval-error"
+        >
+        <p id="edit-interval-error" class="field-error" hidden></p>
+      </div>
+
+      <div class="field">
+        <label for="edit-threshold">Failure threshold <span class="required-mark" aria-hidden="true">*</span></label>
+        <span id="edit-threshold-hint" class="hint">Integer between 0 and 100. Takes effect on the next check.</span>
+        <input
+          type="number"
+          id="edit-threshold"
+          name="failure_threshold"
+          required
+          min="0"
+          max="100"
+          step="1"
+          inputmode="numeric"
+          aria-describedby="edit-threshold-hint"
+          aria-invalid="false"
+          data-error="edit-threshold-error"
+        >
+        <p id="edit-threshold-error" class="field-error" hidden></p>
+      </div>
+
+      <div id="edit-url-feedback" class="notice notice-error" role="alert" hidden></div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" data-close-dialog="edit-url-dialog">Cancel</button>
+        <button type="submit" id="edit-url-submit" class="btn btn-primary">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="server-dialog" class="modal" closedby="any" aria-labelledby="server-dialog-title">
+    <div class="modal-header">
+      <h1 id="server-dialog-title" class="modal-title">API server settings</h1>
+      <button type="button" class="icon-btn" data-close-dialog="server-dialog" aria-label="Close dialog">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+
+    <form id="server-form" class="form-stack" aria-labelledby="server-dialog-title" novalidate>
+      <div class="field">
+        <label for="server-url-input">Base URL <span class="required-mark" aria-hidden="true">*</span></label>
+        <span id="server-url-hint" class="hint">Origin where the mock server or backend API is running.</span>
+        <input
+          type="url"
+          id="server-url-input"
+          name="base_url"
+          required
+          pattern="https?://.+"
+          placeholder="http://localhost:4010"
+          autocorrect="off"
+          autocapitalize="none"
+          spellcheck="false"
+          autofocus
+          aria-describedby="server-url-hint"
+          aria-invalid="false"
+          data-error="server-url-error"
+        >
+        <p id="server-url-error" class="field-error" hidden></p>
+      </div>
+
+      <div class="preset-row" aria-label="Server presets">
+        <button type="button" class="btn btn-ghost btn-sm" data-server-preset="http://localhost:4010">Mock (:4010)</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-server-preset="http://localhost:8080">Go backend (:8080)</button>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="reset-server-btn" class="btn btn-ghost">Reset default</button>
+        <div class="modal-actions-end">
+          <button type="button" class="btn btn-secondary" data-close-dialog="server-dialog">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="sr-announcer" class="visually-hidden" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
